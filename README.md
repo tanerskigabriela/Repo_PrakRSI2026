@@ -1,146 +1,64 @@
-# Kantin Kampus: Sistem Review Kantin
+# Sistem Review Kantin — Tugas 5 (Validasi, Error Handling & Audit Log)
 
-Tugas 4 Praktikum RSI: Frontend React & Integrasi Backend.
+Melanjutkan proyek **Sistem Review Kantin** dari Tugas 4 dengan implementasi lengkap **Audit Log**, **Append-Only Database Protection**, **Filter & Pagination**, serta **Frontend Audit Log + Modal Detail**.
 
-Nama: Tanerski Gabriela Gienaldi
-NIM: L0225012
+## Fitur Tugas 5 yang Diimplementasikan
 
-## Teknologi
+### 1. Database (SQL Server)
+- Script baru: [`Backend/db/06-audit-append-only.sql`](Backend/db/06-audit-append-only.sql)
+  - Trigger `dbo.TR_AUDIT_LOGS_AppendOnly` (`INSTEAD OF UPDATE, DELETE`) yang melempar error `50010: 'AUDIT_LOGS bersifat append-only.'`.
+  - Pembatasan hak akses user aplikasi (`praktikum_user`): `GRANT SELECT, INSERT` dan `DENY UPDATE, DELETE` pada `dbo.AUDIT_LOGS`.
+  - Index pendukung untuk pengurutan `created_at DESC, id DESC` dan filter `user_id, target_table, target_id`.
 
-- Frontend: React + TypeScript (Vite), React Router
-- Metode integrasi: Fetch API
-- Backend: Express.js + TypeScript (REST API dari Tugas 2 dan Tugas 3)
-- Database: Microsoft SQL Server
-- Autentikasi: JWT (JSON Web Token)
+### 2. Backend (Express.js + TypeScript + Drizzle ORM + Zod)
+- **Audit LOGIN & LOGOUT (best-effort)**:
+  - `POST /api/v1/auth/login` mencatat audit `LOGIN` (`targetTable: "USERS"`, `targetId: user.id`) dengan metadata `{ role, ip_address, user_agent, result: "success" | "failed" }`.
+  - `POST /api/v1/auth/logout` (protected) mencatat audit `LOGOUT` dengan metadata `{ role, ip_address, user_agent, result: "success" }`.
+  - Kegagalan menulis audit tidak menggagalkan proses autentikasi. Password, token, dan cookie tidak pernah dicatat.
+- **Audit Mutasi Transaksional (termasuk Bonus `STALLS` +5 & `REVIEWS` +5, serta baseline `MENU_ITEMS`)**:
+  - `CREATE_STALL`, `UPDATE_STALL`, `DELETE_STALL` (`STALLS`)
+  - `CREATE_REVIEW`, `DELETE_REVIEW` (`REVIEWS`)
+  - `CREATE_MENU`, `UPDATE_MENU`, `DELETE_MENU` (`MENU_ITEMS`)
+  - Seluruh audit mutasi ditulis di dalam `db.transaction(async (tx) => ...)` yang sama dengan mutasi datanya.
+- **Endpoint Audit Log (Admin-Only)**:
+  - `GET /api/v1/audit-logs` (juga tersedia di alias `GET /api/audit-logs`):
+    - Validasi query ketat dengan Zod (`.strict()` menolak parameter tidak dikenal dengan HTTP 400).
+    - Mendukung `page`, `pageSize` (1..100), `action`, `targetTable`, `targetId`, `userId`, `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`).
+    - Semua filter digabung dengan logika `AND`, diurutkan `created_at DESC, id DESC`, pagination di database, JOIN `USERS` untuk `userName` & `userEmail`.
+  - `GET /api/v1/audit-logs/:id` (alias `GET /api/audit-logs/:id`):
+    - Mengembalikan `{ status: "success", data: { ... } }` atau `404` jika catatan tidak ditemukan.
+  - Tanpa token → `401`; role `owner`/`customer` → `403`.
+  - Endpoint `POST /audit-logs` dihapus sehingga audit hanya ditulis oleh backend.
 
-## Deskripsi
+### 3. Frontend (React + TypeScript + Vite)
+- Menu navigasi **Audit Log** khusus untuk role `admin` (`/audit-logs`).
+- Filter lengkap: `action`, `targetTable`, `targetId`, `userId`, `from`, `to`, dan `pageSize`.
+- Pagination berbasis respons server (`page`, `pageSize`, `total`, `totalPages`).
+- **Modal Detail** (`AuditLogDetailModal`) yang memanggil `GET /api/v1/audit-logs/:id` dan menampilkan `ip_address`, `user_agent`, `result`, `role`, serta JSON `metadata` lengkap.
+- Tombol **Keluar** memanggil `POST /api/v1/auth/logout` (best-effort) sebelum menghapus sesi lokal.
 
-Aplikasi web untuk menampilkan dan mengelola data warung kantin kampus. Frontend berkomunikasi dengan backend Express.js melalui Fetch API untuk menampilkan daftar dan detail warung, mengelola data warung (CRUD), serta registrasi, login, dan pengecekan sesi pengguna berbasis JWT.
+## Cara Menjalankan
 
-## Fitur
-
-- Daftar warung dari GET /stalls dengan pencarian, filter kategori, dan pagination.
-- Detail warung dari GET /stalls/:id.
-- Tambah, ubah, dan hapus warung lewat form modal, sesuai role pengguna.
-- Registrasi, login, dan pemulihan sesi lewat GET /auth/me.
-- Tampilan fitur pengelolaan yang menyesuaikan role (public, customer, owner, admin).
-- Loading state (skeleton), empty state, dan error state dengan tombol "Coba lagi".
-- Validasi form di sisi klien dan penampilan pesan validasi dari backend.
-
-## Hak akses berdasarkan role
-
-- Public (belum login): melihat daftar dan detail warung, registrasi, dan login.
-- Customer: melihat daftar dan detail warung, tanpa akses pengelolaan.
-- Owner: menambah warung dan mengubah warung miliknya sendiri.
-- Admin: menambah, mengubah, dan menghapus semua warung.
-
-Pengaturan tampilan ada di Frontend/src/utils/permissions.ts. Penjagaan sebenarnya tetap dilakukan backend (authenticate, authorize, lalu validasi), dan pesan 401/403 dari backend ditampilkan apa adanya.
-
-## Struktur proyek
-
-```
-.
-├── Backend/              REST API Express.js + SQL Server
-│   ├── db/               Skrip SQL (00 sampai 05)
-│   └── src/              routes, controllers, services, middlewares, dll.
-└── Frontend/             Aplikasi React
-    └── src/
-        ├── api/          client.ts (wrapper Fetch), auth.ts, stalls.ts
-        ├── components/   AuthShell, Navbar, StallFormModal
-        ├── context/      AuthContext (sesi dan token)
-        ├── pages/        Stalls, StallDetail, Login, Register, NotFound
-        ├── types/        Tipe data TypeScript
-        └── utils/        permissions.ts (aturan role)
-```
-
-## Cara menjalankan
-
-### Prasyarat
-
-- Node.js 18 atau lebih baru
-- Microsoft SQL Server (lokal) dengan SQL Authentication aktif
-
-### 1. Database
-
-Jalankan skrip di folder Backend/db/ secara berurutan:
-
-1. 00-setup-mixed-mode.sql
-2. 01-create-database-and-user.sql
-3. 02-schema.sql
-4. 03-seed.sql
-5. 04-seed-likes-flags-audit.sql
-6. 05-seed-password-hashes.sql
-
-### 2. Backend
-
-```bash
-cd Backend
-cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
-# isi kredensial database dan JWT_SECRET di file .env
-npm install
-npm run dev
-```
-
-Backend berjalan di http://localhost:3000. Dokumentasi API (Swagger) ada di http://localhost:3000/api-docs.
-
-Isi file .env backend:
-
-- DB_SERVER dan DB_PORT: alamat SQL Server (bawaan localhost dan 1433).
-- DB_USER, DB_PASSWORD, DB_NAME: kredensial dan nama database.
-- DB_ENCRYPT dan DB_TRUST_SERVER_CERTIFICATE: opsi koneksi. Untuk SQL Server lokal biasanya false dan true.
-- JWT_SECRET: kunci penandatangan token. Isi dengan teks acak milikmu sendiri.
-- JWT_EXPIRES_IN: masa berlaku token (bawaan 2h).
-- BCRYPT_SALT_ROUNDS: jumlah salt round bcrypt (bawaan 10).
-
-### 3. Frontend
-
-```bash
-cd Frontend
-cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
-npm install
-npm run dev
-```
-
-Frontend berjalan di http://localhost:5173. Backend sudah mengizinkan CORS untuk alamat tersebut.
-
-Isi file .env frontend:
-
-- VITE_API_BASE_URL: alamat API backend, bawaannya http://localhost:3000/api/v1
-
-Skrip lain di Frontend: npm run build, npm run typecheck, dan npm run lint.
-
-## Akun uji
-
-Password semua akun: rahasia123
-
-- admin@kantin.test (Admin)
-- tini@kantin.test (Owner)
-- bagas@student.test (Customer)
-
-Akun yang didaftarkan lewat halaman registrasi otomatis berperan customer. Peran owner dan admin hanya dapat diberikan oleh administrator.
-
-## Endpoint yang diintegrasikan
-
-Base URL: http://localhost:3000/api/v1
-
-- GET /stalls: daftar warung (public)
-- GET /stalls/:id: detail warung (public)
-- POST /stalls: tambah warung (owner dan admin)
-- PUT /stalls/:id: ubah warung (admin, atau owner pemilik warung)
-- DELETE /stalls/:id: hapus warung (admin)
-- POST /auth/register: registrasi (public)
-- POST /auth/login: login (public)
-- GET /auth/me: informasi pengguna yang sedang login (perlu token)
-
-## Cara kerja integrasi
-
-HTTP client: src/api/client.ts membungkus Fetch API. Fungsinya menambahkan header Authorization: Bearer <token>, menyusun query string, mem-parsing JSON, dan melempar ApiError untuk status non-2xx. Request lama dibatalkan dengan AbortController saat pengguna mengetik pencarian atau berpindah halaman.
-
-Autentikasi: token JWT disimpan di localStorage dengan nama kantin_token. Saat aplikasi dibuka, AuthContext memanggil GET /auth/me untuk memulihkan sesi. Respons 401 pada request yang membawa token menghapus token dan mengembalikan sesi ke kondisi tamu. Logout menghapus token di sisi klien karena JWT bersifat stateless.
-
-Validasi dan error: form memeriksa aturan yang sama dengan backend sebelum mengirim request. Respons 400 dari backend berisi errors dengan field dan message, lalu ditampilkan di bawah input terkait, sedangkan pesan umum tampil di alert. Kegagalan koneksi, 404, 401, dan 403 punya pesan tersendiri.
-
-## Catatan
-
-- File .env tidak disertakan di repository. Salin dari .env.example dan isi sendiri.
-- localStorage rentan terhadap XSS. Alternatifnya cookie httpOnly, tetapi tidak dipakai karena backend memakai header Bearer.
+1. **Setup Database SQL Server** (jalankan berurutan di SSMS atau `sqlcmd`):
+   ```powershell
+   sqlcmd -S localhost -E -C -i Backend/db/01-create-database-and-user.sql
+   sqlcmd -S localhost -E -C -i Backend/db/02-schema.sql
+   sqlcmd -S localhost -E -C -i Backend/db/03-seed.sql
+   sqlcmd -S localhost -E -C -i Backend/db/04-seed-likes-flags-audit.sql
+   sqlcmd -S localhost -E -C -i Backend/db/05-seed-password-hashes.sql
+   sqlcmd -S localhost -E -C -i Backend/db/06-audit-append-only.sql
+   ```
+2. **Backend**:
+   ```powershell
+   cd Backend
+   copy .env.example .env
+   npm install
+   npm run dev
+   ```
+3. **Frontend**:
+   ```powershell
+   cd Frontend
+   copy .env.example .env
+   npm install
+   npm run dev
+   ```

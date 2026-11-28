@@ -76,3 +76,40 @@ export interface RegisterInput {
   email: string;
   password: string;
 }
+
+export type AuditLogMetadata = Record<string, unknown> | string | null;
+
+export interface AuditLogItem {
+  id: number;
+  userId: number;
+  userName: string;
+  userEmail: string;
+  action: string;
+  targetTable: string;
+  targetId: number;
+  metadata: AuditLogMetadata;
+  createdAt: string | null;
+}
+
+export interface AuditLogPagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AuditLogListData {
+  items: AuditLogItem[];
+  pagination: AuditLogPagination;
+}
+
+export interface AuditLogQuery {
+  page?: number;
+  pageSize?: number;
+  action?: string;
+  targetTable?: string;
+  targetId?: string | number;
+  userId?: string | number;
+  from?: string;
+  to?: string;
+}

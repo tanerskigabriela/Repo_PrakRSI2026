@@ -19,7 +19,7 @@ interface AuthContextValue {
   status: AuthStatus;
   login: (input: LoginInput) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -86,8 +86,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return authApi.register(input);
   }, []);
 
-  const logout = useCallback(() => {
-    clearSession();
+  const logout = useCallback(async () => {
+    try {
+      if (tokenStorage.get()) {
+        await authApi.logout();
+      }
+    } catch {
+      // Best-effort: kegagalan request logout tidak menghalangi penghapusan sesi lokal.
+    } finally {
+      clearSession();
+    }
   }, [clearSession]);
 
   const refreshUser = useCallback(async () => {

@@ -31,3 +31,9 @@ export async function getMe(signal?: AbortSignal): Promise<User> {
   const response = await apiRequest<ApiSuccess<User>>('/auth/me', { signal });
   return response.data;
 }
+
+export async function logout(): Promise<void> {
+  await apiRequest<{ status: 'success'; message: string }>('/auth/logout', {
+    method: 'POST',
+  });
+}

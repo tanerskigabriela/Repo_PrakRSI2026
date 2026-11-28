@@ -17,6 +17,7 @@ authRouter.post('/login', validate(loginSchema, 'body'), authController.login);
 
 // Route terlindungi. Satu token valid dipakai untuk endpoint apa pun yang butuh
 // "siapa kamu", termasuk yang tidak butuh role khusus.
+authRouter.post('/logout', authenticate, authController.logout);
 authRouter.get('/me', authenticate, authController.getMe);
 authRouter.get('/profile', authenticate, profileController.getProfile);
 

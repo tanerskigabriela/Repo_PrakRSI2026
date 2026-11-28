@@ -1,6 +1,7 @@
-import { avg, count, eq, and, inArray } from 'drizzle-orm';
+import { avg, count, eq, and } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import { reviews, users, stalls, likes, flags } from '../db/schema.ts';
+import type { AuditDbExecutor } from './auditLogRepository.ts';
 
 export interface CreateReviewInput {
   stallId: number;
@@ -51,8 +52,8 @@ export class ReviewRepository {
   }
 
   // Hitung ulang avg_rating dan review_count milik warung
-  private async refreshStallStats(stallId: number) {
-    const db = await getDb();
+  private async refreshStallStats(stallId: number, executor?: AuditDbExecutor) {
+    const db = executor ?? (await getDb());
     const stats = await db
       .select({ average: avg(reviews.rating), total: count() })
       .from(reviews)
@@ -66,8 +67,8 @@ export class ReviewRepository {
       .where(eq(stalls.id, stallId));
   }
 
-  async create(input: CreateReviewInput) {
-    const db = await getDb();
+  async create(input: CreateReviewInput, executor?: AuditDbExecutor) {
+    const db = executor ?? (await getDb());
     // Menggunakan .output() karena menggunakan SQL Server (mssql)
     const rows = await db
       .insert(reviews)
@@ -80,12 +81,12 @@ export class ReviewRepository {
         likeCount: 0,
       });
     const created = rows[0];
-    if (created) await this.refreshStallStats(created.stallId);
+    if (created) await this.refreshStallStats(created.stallId, db);
     return created;
   }
 
-  async remove(id: number) {
-    const db = await getDb();
+  async remove(id: number, executor?: AuditDbExecutor) {
+    const db = executor ?? (await getDb());
     const existing = await db.select().from(reviews).where(eq(reviews.id, id));
     if (!existing[0]) return undefined;
 
@@ -94,7 +95,7 @@ export class ReviewRepository {
     await db.delete(flags).where(eq(flags.reviewId, id));
     await db.delete(reviews).where(eq(reviews.id, id));
 
-    await this.refreshStallStats(existing[0].stallId);
+    await this.refreshStallStats(existing[0].stallId, db);
     return existing[0];
   }
 }
