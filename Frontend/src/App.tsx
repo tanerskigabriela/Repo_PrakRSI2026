@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import { Navbar } from './components/Navbar';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuditLogsPage } from './pages/AuditLogsPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -104,6 +105,7 @@ function AppRoutes() {
           <Route path="/" element={<Navigate to="/stalls" replace />} />
           <Route path="/stalls" element={<StallsPage />} />
           <Route path="/stalls/:id" element={<StallDetailPage />} />
+          <Route path="/audit-logs" element={<AuditLogsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

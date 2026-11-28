@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { getDb } from '../db/index.ts';
 import { menuItems, stalls } from '../db/schema.ts';
+import type { AuditDbExecutor } from './auditLogRepository.ts';
 
 export interface CreateMenuItemInput {
   stallId: number;
@@ -43,8 +44,8 @@ export class MenuItemRepository {
     return rows[0];
   }
 
-  async create(input: CreateMenuItemInput) {
-    const db = await getDb();
+  async create(input: CreateMenuItemInput, executor?: AuditDbExecutor) {
+    const db = executor ?? (await getDb());
     const rows = await db
       .insert(menuItems)
       .output()
@@ -57,8 +58,8 @@ export class MenuItemRepository {
     return rows[0];
   }
 
-  async update(id: number, input: Partial<CreateMenuItemInput>) {
-    const db = await getDb();
+  async update(id: number, input: Partial<CreateMenuItemInput>, executor?: AuditDbExecutor) {
+    const db = executor ?? (await getDb());
     const rows = await db
       .update(menuItems)
       .set({
@@ -72,8 +73,8 @@ export class MenuItemRepository {
     return rows[0];
   }
 
-  async remove(id: number) {
-    const db = await getDb();
+  async remove(id: number, executor?: AuditDbExecutor) {
+    const db = executor ?? (await getDb());
     const rows = await db.delete(menuItems).where(eq(menuItems.id, id)).output();
     return rows[0];
   }

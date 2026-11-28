@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
 import { MenuItemService } from '../services/menuItemService.ts';
+import { getUser } from '../middlewares/auth.ts';
+import { extractRequestMeta } from '../utils/requestMeta.ts';
 
 export class MenuItemController {
   private service = new MenuItemService();
@@ -15,7 +17,7 @@ export class MenuItemController {
     return res.status(500).json({ status: 'error', message: 'Terjadi kesalahan pada server' });
   }
 
-  getAll = async (req: Request, res: Response) => {
+  getAll = async (_req: Request, res: Response) => {
     try {
       const data = await this.service.getAll();
       return res.status(200).json({ status: 'success', data });
@@ -33,7 +35,6 @@ export class MenuItemController {
     }
   };
 
-  
   create = async (req: Request, res: Response) => {
     const { stallId, name, price, isAvailable } = req.body ?? {};
     if (!Number.isInteger(stallId) || !name || !Number.isInteger(price) || price < 0) {
@@ -43,7 +44,9 @@ export class MenuItemController {
       });
     }
     try {
-      const data = await this.service.create({ stallId, name, price, isAvailable });
+      const actor = getUser(req);
+      const meta = extractRequestMeta(req);
+      const data = await this.service.create({ stallId, name, price, isAvailable }, actor, meta);
       return res.status(201).json({ status: 'success', data });
     } catch (error) {
       return this.handleError(res, error);
@@ -52,7 +55,9 @@ export class MenuItemController {
 
   update = async (req: Request, res: Response) => {
     try {
-      const data = await this.service.update(Number(req.params.id), req.body ?? {});
+      const actor = getUser(req);
+      const meta = extractRequestMeta(req);
+      const data = await this.service.update(Number(req.params.id), req.body ?? {}, actor, meta);
       return res.status(200).json({ status: 'success', data });
     } catch (error) {
       return this.handleError(res, error);
@@ -61,7 +66,9 @@ export class MenuItemController {
 
   remove = async (req: Request, res: Response) => {
     try {
-      const data = await this.service.remove(Number(req.params.id));
+      const actor = getUser(req);
+      const meta = extractRequestMeta(req);
+      const data = await this.service.remove(Number(req.params.id), actor, meta);
       return res.status(200).json({ status: 'success', data });
     } catch (error) {
       return this.handleError(res, error);

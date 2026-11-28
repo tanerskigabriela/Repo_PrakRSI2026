@@ -67,6 +67,10 @@ export function startServer(port = Number(process.env.PORT ?? 3000)) {
   app.use('/api/v1/flags', flagRouter);
   app.use('/api/v1/audit-logs', auditLogRouter);
 
+  // Alias tanpa prefix v1 agar kompatibel dengan kontrak endpoint Tugas 5 (/api/audit-logs)
+  app.use('/api/auth', authRouter);
+  app.use('/api/audit-logs', auditLogRouter);
+
   app.use(notFoundHandler);
   app.use(errorHandler);
 

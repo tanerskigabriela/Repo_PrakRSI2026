@@ -1,13 +1,13 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { roleLabel } from '../utils/permissions';
+import { canViewAuditLogs, roleLabel } from '../utils/permissions';
 
 export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/stalls');
   };
 
@@ -33,6 +33,14 @@ export function Navbar() {
           >
             Daftar Warung
           </NavLink>
+          {canViewAuditLogs(user) && (
+            <NavLink
+              to="/audit-logs"
+              className={({ isActive }) => `nav-link${isActive ? ' nav-link--active' : ''}`}
+            >
+              Audit Log
+            </NavLink>
+          )}
         </nav>
 
         <div className="navbar__actions">

@@ -15,6 +15,10 @@ export function canDeleteStall(user: User | null): boolean {
   return user?.role === 'admin';
 }
 
+export function canViewAuditLogs(user: User | null): boolean {
+  return user?.role === 'admin';
+}
+
 export function roleLabel(role: UserRole): string {
   const labels: Record<UserRole, string> = {
     admin: 'Admin',
